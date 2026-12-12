@@ -1,170 +1,201 @@
-# MITAB Standalone — эксперимент (GDAL 3.13.3)
 
-## Цель
+# MITAB Standalone
 
-Собрать отдельную динамическую библиотеку MITAB непосредственно из выбранных,
-неизменённых исходников GDAL. Никаких add_subdirectory(gdal), gdal.dll, gdal.lib,
-libgdal.so, GDAL CMake target или собственной копии CPL/OGR. Сохранён C API
-из grig27/mitab (93 функции); это прототип, не готовая замена рабочей DLL.
+A standalone MapInfo TAB/MIF read/write library based on modern GDAL source code, providing the original MITAB C API and additional functions for dataset navigation, editing and spatial extents.
 
-- upstream GDAL: v3.13.3, c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc
-- legacy C API: grig27/mitab, 494c5df546bd777f71e6396426ac5af6ae7801b5
-- оригинальные файлы GDAL не менялись; submodule фиксирует commit.
+No external GDAL library is required.
 
-## Получение исходников
+## Features
 
-В архиве поставляется Git bundle родительского репозитория, а не копия GDAL.
-Из каталога, куда распакован архив:
+- MapInfo TAB and MIF/MID reading and writing.
+- Based on GDAL 3.13.3.
+- 93 legacy MITAB C API functions and 9 additional functions.
+- Low-overhead feature navigation without cloning.
+- Editing and deleting existing TAB features.
+- Fast dataset extent retrieval.
+- Individual feature geometry extents.
+- Coordinate system and projection support.
+- UTF-8 C API strings and WindowsCyrillic encoding support.
+- Static PROJ and SQLite dependencies in the Windows build.
+- Visual Studio 2017 solution generation.
+- Debug and Release configurations.
+- Regression tests and performance benchmarks.
 
-```sh
-git clone mitab-standalone.bundle mitab-standalone
-cd mitab-standalone
-git submodule update --init --recursive
-git submodule status
-```
+The original GDAL source files are used without modification.
 
-Git bundle содержит настоящий gitlink и .gitmodules. Для скачивания GDAL
-требуется доступ к GitHub. Не обновляйте подмодуль на master без новой проверки.
-Для просмотра файлов имеется также снимок родительского репозитория в source/.
+## Architecture
 
-## Linux x64 (проверено)
+The library compiles selected MITAB, OGR, CPL and GDAL Core source files directly into mitab.dll.
 
-Требования: GCC с C++17, CMake >= 3.20, make/ninja, рабочий PROJ (библиотека,
-заголовки и proj.db). В эксперименте: GCC 14.2, CMake 4.5.1, PROJ 9.6.0.
-Например, Debian/Ubuntu с установленными build-essential, cmake, libproj-dev,
-proj-data:
+It does not build or link against the complete GDAL library.
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-python3 tests/check_exports.py build/libmitab.so
-readelf -d build/libmitab.so
-```
+Dependencies:
 
-Фактическая проверенная конфигурация была с -DCMAKE_CXX_FLAGS="-O0 -g0" и
-явными PROJ_INCLUDE_DIR (checkout PROJ 9.6.0/src), PROJ_LIBRARY (системный
-libproj.so.25); это не зависит от libgdal. Release/оптимизация ещё не проверены.
-Переменная GDAL_DATA указывает на подходящие ресурсы GDAL (gcore/data и при
-необходимости ogr/data); PROJ_DATA — на каталог proj.db. По умолчанию в
-эксперименте встроен путь к gcore/data из локального checkout. Для
-распространения использовать явный каталог данных.
+| Component | Version |
+|-----------|---------|
+| GDAL | 3.13.3 |
+| PROJ | 9.4.1 |
+| SQLite | 3.46.1 |
+| C++ | C++17 |
+| CMake | 3.20 or later |
 
-## Windows x64 / Win32 (экспериментальная конфигурация, НЕ проверена)
+GDAL and PROJ source revisions are pinned using Git submodules.
 
-Пример с Visual Studio 2022 и установленным vcpkg, из PowerShell:
+## Getting started
 
 ```powershell
-vcpkg install proj:x64-windows
-cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
-cmake --build build-x64 --config Release --parallel
-ctest --test-dir build-x64 -C Release --output-on-failure
-python tests/check_exports.py build-x64/Release/mitab.dll
-dumpbin /dependents build-x64/Release/mitab.dll
+git clone --recursive https://github.com/grig27/mitab-standalone.git
+cd mitab-standalone
 ```
 
-Для Win32: -A Win32, x86-windows и отдельный build-x86.
-Предполагается, что DLL и данные PROJ найдены при запуске теста;
-при необходимости добавить каталог vcpkg/installed/<triplet>/bin в PATH.
-Можно использовать статический PROJ (и его зависимости), чтобы линковать
-их непосредственно; это отдельный этап, не выполненный в эксперименте.
+## Building on Windows
 
-В MSVC CMake использует /Gy /Gw и /OPT:REF: принципиально нужно проверить
-выбрасывание неиспользуемых функций и разрешение зависимостей. Linux
---gc-sections не гарантирует тот же результат в MSVC. Win32 имена:
-_mitab_c_*@N; Win64 — mitab_c_*. Макрос MITAB_CAPI_BUILD определён только
-при компиляции DLL; сигнатуры и числовые типы остались прежними.
+Requirements:
 
-## Профиль исходников
+- Visual Studio 2017 with C++ Desktop Development
+- CMake
+- Git
+- PowerShell
 
-cmake/sources.cmake содержит точный список 123 TU GDAL для Linux:
-21 MITAB, 49 OGR (включая 2 MITAB-файла проекций), 5 Generic OGR,
-37 CPL, 3 GDAL Core, 8 vendored json-c. Плюс собственный mitab_capi.cpp
-(124 TU всего).
+Build the Win32 Release library:
 
-manifests/:
-- translation_units_linux.txt — точный список компилируемых файлов GDAL;
-- headers_linux.txt — 123 реально включённых H/HPP GDAL по GCC depfiles;
-- included_implementation_linux.txt — cpl_character_sets.c текстуально
-  включён в другой TU, отдельно не компилируется;
-- generated_headers_linux.txt — использованные сгенерированные заголовки;
-- proj_headers_linux.txt — заголовки внешнего PROJ.
+```powershell
+.\build.ps1 -Arch Win32 -Config Release
+```
 
-Это найденное замыкание для Linux/GCC и заданных параметров. Не доказано
-глобальное математическое минимальное множество для всех платформ.
-Некоторые TU содержат неиспользуемые функции. При линковке экспортируется
-только C API и выбрасываются неиспользуемые секции. Профиль Windows
-дополнительно включает два платформенных CPL-файла, заменяет UNIX VSI
-на Win32 VSI; дальнейшие изменения определяются реальной линковкой.
+Build the Debug library:
 
-### Как получен результат
+```powershell
+.\build.ps1 -Arch Win32 -Config Debug
+```
 
-1. Стартовая сборка — 170 TU, включая C API, с ZIP/ZLIB.
-2. Убрано 38 TU пробными линковками с --no-undefined / --gc-sections,
-   при неизменном MITAB и C API.
-3. Убрано HAVE_LIBZ, отключены GZip/ZIP, minizip и gdal_thread_pool.
-4. Повторная редукция убрала ещё 3 TU. Итого 124 TU.
-5. Чистая сборка из нового build-final и CTest успешны. См. evidence/.
-   cmake/minimize.py позволяет повторить редукцию для GNU link.txt.
+Generate and open the Visual Studio solution:
 
-## Почему нужны три файла Core
+```powershell
+.\build.ps1 -Arch Win32 -GenerateOnly -OpenIDE
+```
 
-- gdalmajorobject.cpp: базовые методы GDALMajorObject для OGRLayer.
-- gdalmultidomainmetadata.cpp: реализация метаданных базового объекта.
-- gdalthreadsafedataset.cpp: OGRSpatialReference вызывает
-  GDALThreadLocalDatasetCacheIsInDestruction(). Реализация взята как есть,
-  ненужные функции растровых данных выбрасывает линковщик.
+The build script prepares the dependencies, generates the solution, builds the library and runs regression tests.
 
-gdaldataset.cpp, gdaldriver.cpp, gdaldrivermanager.cpp, растровые драйверы,
-OGR-драйверная регистрация и mitab_ogr_driver.cpp / mitab_ogr_datasource.cpp
-не входят. gcore/gdal_priv.h и ряд заголовков нужны для объявления типов,
-но это не означает компиляцию их реализаций.
+Output files are located in:
 
-Прочие необходимые модули: OGRLayer включает виртуальные функции Arrow
-и SQL (ogrlayerarrow, swq); исходники JSON нужны из-за OGR/CPL. CPL VSI
-включает собственные файловые обработчики. cpl_vsil_curl.cpp и
-cpl_vsil_hdfs.cpp нужны из-за внутренних ссылок, но без CURL/HDFS они
-компилируют штатные upstream-заглушки. Внешние CURL, HDFS, GEOS, ZLIB не
-подключены непосредственно. Системный PROJ в эксперименте сам транзитивно
-зависит от SQLite, TIFF, CURL, zlib и др.; MITAB их непосредственно не
-линкует. Для меньшего пакета Windows собрать PROJ с минимальным набором
-функций и предоставить proj.db.
+```text
+dist/Win32/Release/
+    mitab.dll
+    mitab.lib
+    proj.db
+```
 
-## Адаптация C API
+Debug symbols are included when available.
 
-Используется старый оригинальный C API с ограниченными изменениями:
-- конструкторы TABFile/MIFFile и SmartOpen получают nullptr GDALDataset;
-- const-корректность OGRFeatureDefn, OGRSpatialReference;
-- CreateFeature: OGRErr проверяется на OGRERR_NONE; запись добавляет объект,
-  сбрасывая прежний FID, как в legacy MITAB;
-- контролируется переполнение 32-битных FID/счётчика;
-- заголовок распознаёт сборку/потребителя DLL, не меняя ABI сигнатур.
+The x64 build configuration is also available, but requires additional validation.
 
-В данном пути не нужен GDALDataset-адаптер или собственные заглушки.
-Весь новый glue — изменённый mitab_capi.cpp и CMake. Данные проекций
-и lookup bounds берутся из оригинальных ogr/ogrmitabspatialref.cpp и
-ogr/mitab_bounds.cpp.
+## Extended C API
 
-## Что реально проверено
+The original MITAB C API is retained.
 
-- строгое совпадение 93 имён экспортов ELF, отсутствуют лишние экспорты;
-- динамическая линковка без libgdal, без прямого libz; только libproj и
-  системные библиотеки;
-- TAB/WGS84 и MIF/NonEarth, по три объекта: точка с атрибутами, MultiPolygon
-  (два внешних кольца, два отверстия), текст; повторное открытие,
-  координаты, значения, количество вершин и внутренних колец;
-- UTF-8 на входе и выходе C API при WindowsCyrillic; запись байтов CP1251
-  в DAT/MID/MIF, в том числе «ё»;
-- ошибка записи в read-only таблицу, FID iteration.
+### Feature navigation
 
-## Ограничения, прежде чем использовать с Delphi
+- `mitab_c_read_feature_ref`
+- `mitab_c_next_feature_ref`
 
-Это проверка переносимости движка и линковки, не полная поведенческая
-совместимость всех 93 функций. Не проверены Win32/Win64, MSVC, Windows XP,
-все разновидности объектов, все ошибки, TABView/TABSeamless, потоки,
-полная совместимость CP1251 входа Delphi (сейчас UTF-8 при WindowsCyrillic),
-расширенные параметры TABProjInfo и дополнительные CPL/OGR-экспорты старой
-DLL. Унаследованные проблемы VB-буферов, времени жизни строк,
-параметров проекций, проверок аргументов/исключений и владения геометрией
-требуют отдельной работы. В исходнике остались старые реализации.
-Не подменять рабочую DLL до сравнительных регрессионных тестов.
+These functions return borrowed, read-only feature references without cloning.
+
+Do not modify or destroy borrowed features. References may become invalid after subsequent dataset operations.
+
+Use `mitab_c_read_feature` when an independently owned feature is required.
+
+### Editing existing TAB datasets
+
+- `mitab_c_open_update`
+- `mitab_c_update_feature`
+- `mitab_c_delete_feature`
+- `mitab_c_flush`
+
+Update and delete operations use the native GDAL MITAB implementation.
+
+Editing is subject to limitations of the underlying TAB driver and supported geometry types.
+
+### Spatial bounds and extents
+
+- `mitab_c_get_bounds` — storage coordinate range.
+- `mitab_c_get_extent` — fast dataset envelope without a forced feature scan.
+- `mitab_c_get_feature_extent` — geometry envelope of an individual feature.
+
+These functions return 0 on success and -1 on failure.
+
+## Tests
+
+The project includes regression tests for:
+
+- TAB and MIF/MID reading and writing.
+- Updating and deleting TAB features.
+- Cyrillic attributes and field names.
+- WindowsCyrillic encoding, including Ё and ё.
+
+```powershell
+ctest --test-dir build-unified/Win32/solution -C Release --output-on-failure
+```
+
+All four registered tests passed in the tested Win32 Release configuration.
+
+## Performance
+
+The mitab_benchmark utility measures three feature navigation strategies:
+
+1. Traditional feature reading with caller-owned objects.
+2. Borrowed feature reading.
+3. Sequential borrowed feature navigation.
+
+Example:
+
+```powershell
+.\build-unified\Win32\solution\Release\mitab_benchmark.exe "D:\Data\example.tab"
+```
+
+Both navigation and complete feature reading are measured.
+
+Performance depends on dataset structure, geometry complexity, compiler optimization and storage characteristics.
+
+## Documentation
+
+- [C API reference](docs/api.md)
+- [Building](docs/building.md)
+- [Delphi integration](docs/delphi.md)
+- [Dataset navigation](docs/navigation.md)
+- [Editing](docs/editing.md)
+- [Bounds and extents](docs/bounds.md)
+- [Performance](docs/performance.md)
+- [Original MITAB documentation](docs/legacy/)
+- [Legacy language bindings](bindings/legacy/)
+
+## Compatibility and project status
+
+MITAB Standalone is intended to provide a migration path for applications using the original MITAB C API.
+
+Win32 builds have been tested using Visual Studio 2017.
+
+Full binary and behavioral compatibility with every historical MITAB release is not yet guaranteed.
+
+Existing applications should be validated before replacing their production MITAB library.
+
+The project is under active development.
+
+## Credits
+
+This project is based on the original MITAB library and the MITAB implementation maintained by the GDAL project.
+
+Original MITAB authors and contributors include Frank Warmerdam, Daniel Morissette and other contributors.
+
+Upstream projects:
+
+- [Original MITAB repository used for the C API](https://github.com/grig27/mitab)
+- [GDAL](https://github.com/OSGeo/gdal)
+- [PROJ](https://github.com/OSGeo/PROJ)
+- [SQLite](https://sqlite.org/)
+
+MITAB Standalone maintains the build integration, compatibility layer, extended C API and regression tests.
+
+Original copyright notices and licenses are preserved.
+
+See [AUTHORS.md](AUTHORS.md), [NOTICE.md](NOTICE.md), [LICENSE](LICENSE) and [LICENSES](LICENSES/).
