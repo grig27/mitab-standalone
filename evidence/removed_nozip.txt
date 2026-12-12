@@ -1,0 +1,3 @@
+CMakeFiles/mitab.dir/upstream/gdal/port/cpl_list.cpp.o
+CMakeFiles/mitab.dir/upstream/gdal/port/cpl_vsil_buffered_reader.cpp.o
+CMakeFiles/mitab.dir/upstream/gdal/port/cpl_worker_thread_pool.cpp.o

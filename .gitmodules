@@ -1,0 +1,3 @@
+[submodule "upstream/gdal"]
+	path = upstream/gdal
+	url = https://github.com/OSGeo/gdal.git

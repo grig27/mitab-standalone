@@ -1,0 +1,36 @@
+GDAL source:
+c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc
+old MITAB source:
+494c5df546bd777f71e6396426ac5af6ae7801b5
+compiler:
+g++ (Debian 14.2.0-19) 14.2.0
+CMake:
+cmake version 4.5.1
+direct ELF dependencies:
+ 0x0000000000000001 (NEEDED)             Shared library: [libproj.so.25]
+ 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]
+strict C API export test:
+Expected 93, found 93; missing [], unexpected []
+Smoke test:
+tab: Earth Projection 1, 104; 3 features round-trip OK
+mif: NonEarth Units "m"; 3 features round-trip OK
+CTest:
+Test project /workspace/scratch/c76917b518dc/experiment/build-final
+    Start 1: roundtrip
+1/1 Test #1: roundtrip ........................   Passed    0.03 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.03 sec
+File size:
+-rwxr-xr-x 1 agent agent 4231256 Dec 12 10:48 build-final/libmitab.so
+
+Cyrillic test (modified smoke.cpp):
+tab: Earth Projection 1, 104; 3 features round-trip OK
+mif: NonEarth Units "m"; 3 features round-trip OK
+CP1251 bytes verified in DAT, MID and MIF.
+Unmodified GDAL working tree:
