@@ -4,3 +4,57 @@
 *.dll
 *.obj
 *.o
+
+# Build directories
+/build/
+/build32/
+/build64/
+/build-unified/
+/dist/
+/out/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+
+# Compiled files
+*.obj
+*.pdb
+*.ilk
+*.pch
+*.dll
+*.lib
+*.exe
+*.exp
+*.so
+*.so.*
+*.a
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CMakeUserPresets.json
+
+# Archives
+*.zip
+*.7z
+*.tar.gz
+
+# Temporary files
+*.tmp
+*.log
+__pycache__/
+
+
+# Backup files
+*.bak
+
+# Duplicate source directory
+/source/
+
+
+/sqlite-amalgamation-3460100/

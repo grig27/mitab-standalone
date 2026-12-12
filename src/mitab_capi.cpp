@@ -236,6 +236,8 @@
 
 #include "mitab.h"
 #include <limits>
+#include <cmath>
+#include <algorithm>
 #include "mitab_capi.h"
 //#pragma comment(lib, "user32.lib")
 //#define WIN32_DEFAULT_LIBS
@@ -753,6 +755,46 @@ mitab_c_read_feature( mitab_handle handle, int feature_id )
         poFeature = poFeature->CloneTABFeature();
 
     return (mitab_feature) poFeature;
+}
+
+mitab_feature MITAB_STDCALL mitab_c_read_feature_ref(mitab_handle handle, int fid)
+{
+    if (!handle || fid < 0) return nullptr;
+    return static_cast<IMapInfoFile *>(handle)->GetFeatureRef(fid);
+}
+
+mitab_feature MITAB_STDCALL mitab_c_next_feature_ref(mitab_handle handle, int *fid)
+{
+    if (!handle || !fid) return nullptr;
+    *fid = mitab_c_next_feature_id(handle, *fid);
+    return *fid < 0 ? nullptr : mitab_c_read_feature_ref(handle, *fid);
+}
+
+mitab_handle MITAB_STDCALL mitab_c_open_update(const char *filename)
+{
+    if (!filename || !EQUAL(CPLGetExtension(filename), "tab")) return nullptr;
+    auto *file = new TABFile(nullptr);
+    if (file->Open(filename, "r+b") != 0) { delete file; return nullptr; }
+    return file;
+}
+
+int MITAB_STDCALL mitab_c_update_feature(mitab_handle handle, int fid, mitab_feature feature)
+{
+    if (!handle || !feature || fid < 0) return 0;
+    auto *file = static_cast<IMapInfoFile *>(handle);
+    auto *f = static_cast<TABFeature *>(feature);
+    f->SetFID(fid);
+    return file->SetFeature(f) == OGRERR_NONE;
+}
+
+int MITAB_STDCALL mitab_c_delete_feature(mitab_handle handle, int fid)
+{
+    return handle && fid >= 0 && static_cast<IMapInfoFile *>(handle)->DeleteFeature(fid) == OGRERR_NONE;
+}
+
+int MITAB_STDCALL mitab_c_flush(mitab_handle handle)
+{
+    return handle && static_cast<IMapInfoFile *>(handle)->SyncToDisk() == OGRERR_NONE;
 }
 
 /************************************************************************/
@@ -3511,3 +3553,39 @@ static int _mitab_c_get_feature_info( mitab_feature feature, int what_info,
     return -1;  /* Requested info could not be returned */
 }
 
+
+// Bounds and extent extension. No upstream modifications.
+static int mitab_store_envelope(double a, double b, double c, double d,
+                                double *xmin, double *ymin, double *xmax, double *ymax)
+{
+    if (!xmin || !ymin || !xmax || !ymax || !std::isfinite(a) ||
+        !std::isfinite(b) || !std::isfinite(c) || !std::isfinite(d) || a > c || b > d)
+        return -1;
+    *xmin = a; *ymin = b; *xmax = c; *ymax = d;
+    return 0;
+}
+int MITAB_STDCALL mitab_c_get_bounds(mitab_handle handle, double *xmin, double *ymin, double *xmax, double *ymax)
+{
+    if (!handle || !xmin || !ymin || !xmax || !ymax) return -1;
+    double a=0,b=0,c=0,d=0;
+    if (static_cast<IMapInfoFile *>(handle)->GetBounds(a,b,c,d,FALSE) != 0) return -1;
+    return mitab_store_envelope((std::min)(a,c),(std::min)(b,d),(std::max)(a,c),(std::max)(b,d),xmin,ymin,xmax,ymax);
+}
+int MITAB_STDCALL mitab_c_get_extent(mitab_handle handle, double *xmin, double *ymin, double *xmax, double *ymax)
+{
+    if (!handle || !xmin || !ymin || !xmax || !ymax) return -1;
+    auto *file = static_cast<IMapInfoFile *>(handle);
+    if (!file->TestCapability(OLCFastGetExtent)) return -1;
+    OGREnvelope e;
+    if (file->GetExtent(&e,FALSE) != OGRERR_NONE) return -1;
+    return mitab_store_envelope(e.MinX,e.MinY,e.MaxX,e.MaxY,xmin,ymin,xmax,ymax);
+}
+int MITAB_STDCALL mitab_c_get_feature_extent(mitab_feature feature, double *xmin, double *ymin, double *xmax, double *ymax)
+{
+    if (!feature || !xmin || !ymin || !xmax || !ymax) return -1;
+    const auto *geom = static_cast<TABFeature *>(feature)->GetGeometryRef();
+    if (!geom || geom->IsEmpty()) return -1;
+    OGREnvelope e;
+    geom->getEnvelope(&e);
+    return mitab_store_envelope(e.MinX,e.MinY,e.MaxX,e.MaxY,xmin,ymin,xmax,ymax);
+}

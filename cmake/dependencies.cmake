@@ -1,0 +1,18 @@
+# Build dependencies in the same multi-config solution.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Static dependencies" FORCE)
+set(BUILD_APPS OFF CACHE BOOL "PROJ applications" FORCE)
+set(ENABLE_CURL OFF CACHE BOOL "PROJ network support" FORCE)
+set(ENABLE_TIFF OFF CACHE BOOL "PROJ TIFF support" FORCE)
+set(ENABLE_IPO OFF CACHE BOOL "PROJ IPO" FORCE)
+add_subdirectory(third_party/sqlite sqlite)
+set(SQLite3_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/third_party/sqlite")
+# PROJ requires a working SQLite CLI during configuration; bootstrap it in build.ps1.
+set(EXE_SQLITE3 "" CACHE FILEPATH "Bootstrap SQLite CLI")
+if(NOT EXISTS "${EXE_SQLITE3}")
+  message(FATAL_ERROR "Run build.ps1 to prepare the SQLite CLI first")
+endif()
+list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/modules")
+set(_mitab_testing ${BUILD_TESTING})
+set(BUILD_TESTING OFF CACHE BOOL "Disable PROJ tests" FORCE)
+add_subdirectory(upstream/proj proj)
+set(BUILD_TESTING ${_mitab_testing} CACHE BOOL "MITAB tests" FORCE)

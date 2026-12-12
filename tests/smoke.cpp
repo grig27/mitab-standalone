@@ -46,6 +46,13 @@ static void test(const std::filesystem::path& fn, const char* fmt, const char* c
     h=mitab_c_open(path.c_str());
     require(h!=nullptr,"open");
     require(mitab_c_get_feature_count(h)==3,"feature count");
+    double xmin=0,ymin=0,xmax=0,ymax=0;
+    if (std::strcmp(fmt,"tab")==0) {
+        require(mitab_c_get_bounds(h,&xmin,&ymin,&xmax,&ymax)==0,"bounds");
+        require(xmin<=-99.99 && ymin<=-99.99 && xmax>=99.99 && ymax>=99.99,"storage bounds");
+        require(mitab_c_get_extent(h,&xmin,&ymin,&xmax,&ymax)==0,"fast extent");
+        require(xmin>=-1 && ymin>=-1 && xmax>=29.99 && ymax>=29.99 && xmax<100 && ymax<100,"data extent");
+    }
     int id=mitab_c_next_feature_id(h,-1);
     for(int n=0;n<3;++n){
         require(id>=0,"next id");
@@ -53,6 +60,8 @@ static void test(const std::filesystem::path& fn, const char* fmt, const char* c
         require(p!=nullptr,"read");
         if(n==0){
             require(mitab_c_get_type(p)==TABFC_Point,"point type");
+            require(mitab_c_get_feature_extent(p,&xmin,&ymin,&xmax,&ymax)==0,"point extent");
+            require(std::abs(xmin-x)<1e-5 && std::abs(xmax-x)<1e-5 && std::abs(ymin-y)<1e-5 && std::abs(ymax-y)<1e-5,"point envelope");
             require(std::abs(mitab_c_get_vertex_x(p,0,0)-x)<1e-5,"x");
             require(std::abs(mitab_c_get_vertex_y(p,0,0)-y)<1e-5,"y");
             require(mitab_c_get_field_as_double(p,1)==42,"integer value");

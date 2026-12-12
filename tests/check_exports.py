@@ -1,10 +1,10 @@
-"""Validate the exact 93 legacy C exports; on Windows run in VS developer prompt."""
+"""Validate the 93 legacy plus 9 extension C exports; on Windows run in VS developer prompt."""
 import pathlib, re, subprocess, sys
 lib=pathlib.Path(sys.argv[1])
 header=pathlib.Path(__file__).resolve().parents[1]/"src/mitab_capi.h"
 src=re.sub(r"/\*.*?\*/|//[^\n]*","",header.read_text(),flags=re.S)
 declarations=re.findall(r"\b(mitab_c_\w+)\s*\(([^)]*)\)\s*;",src)
-assert len(declarations)==93
+assert len(declarations)==102
 names={name for name,_ in declarations}
 if lib.suffix.lower()==".dll":
     # PE exports from dumpbin; treat Win32 decorated names and Win64 plain.

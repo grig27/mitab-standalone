@@ -53,14 +53,8 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated/gdal_version_full")
 configure_file("${GDAL_ROOT}/gcore/gdal_version.h.in" generated/gdal_version_full/gdal_version.h COPYONLY)
 configure_file("${GDAL_ROOT}/ogr/ogr_sfcgal.h.in" generated/ogr_sfcgal.h @ONLY)
 include(cmake/sources.cmake)
-find_package(PROJ CONFIG QUIET)
-if(TARGET PROJ::proj AND NOT PROJ_INCLUDE_DIR AND NOT PROJ_LIBRARY)
-  set(MITAB_PROJ_TARGET PROJ::proj)
-else()
-  find_path(PROJ_INCLUDE_DIR proj.h REQUIRED)
-  find_library(PROJ_LIBRARY NAMES proj REQUIRED)
-  set(MITAB_PROJ_TARGET "${PROJ_LIBRARY}")
-endif()
+include(cmake/dependencies.cmake)
+set(MITAB_PROJ_TARGET proj sqlite3)
 find_package(Threads REQUIRED)
 add_library(mitab SHARED src/mitab_capi.cpp
   ${MITAB_SOURCES} ${OGR_SOURCES} ${GENERIC_SOURCES} ${CPL_SOURCES} ${CORE_SOURCES} ${JSON_SOURCES})
@@ -75,6 +69,7 @@ target_include_directories(mitab PRIVATE
 target_compile_definitions(mitab PRIVATE GDAL_COMPILATION MITAB_USE_OFTDATETIME HAVE_MITAB MITAB_CAPI_BUILD
   INST_DATA="${GDAL_ROOT}/gcore/data" HAVE_DECL_INFINITY HAVE_DECL_ISINF HAVE_DECL_ISNAN HAVE_DECL_NAN
 )
+target_compile_definitions(mitab PRIVATE PROJ_STATIC)
 target_link_libraries(mitab PRIVATE ${MITAB_PROJ_TARGET} Threads::Threads ${CMAKE_DL_LIBS})
 if(MSVC)
  target_compile_options(mitab PRIVATE /Gy /Gw /bigobj /utf-8)
@@ -100,3 +95,73 @@ endif()
 if(BUILD_TESTING AND MSVC)
   target_compile_options(mitab_smoke PRIVATE /utf-8)
 endif()
+
+if(TARGET mitab_smoke)
+  set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT mitab_smoke)
+  set_target_properties(mitab_smoke PROPERTIES
+    VS_DEBUGGER_COMMAND_ARGUMENTS "\"${CMAKE_BINARY_DIR}/test-data\""
+    VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:mitab_smoke>"
+    VS_DEBUGGER_ENVIRONMENT "PROJ_DATA=${CMAKE_BINARY_DIR}/proj/data")
+  set_tests_properties(roundtrip PROPERTIES ENVIRONMENT "PROJ_DATA=${CMAKE_BINARY_DIR}/proj/data")
+endif()
+
+# Prevent Windows SDK min/max macro conflicts
+if(WIN32)
+    target_compile_definitions(mitab PRIVATE NOMINMAX)
+endif()
+
+# Standalone MITAB: disable GDAL DLL exports
+if(WIN32)
+    target_compile_definitions(mitab PRIVATE
+        CPL_DISABLE_DLL
+        NOMINMAX
+    )
+endif()
+
+# MITAB_STANDALONE_LINK_FIX
+if(MSVC)
+    target_compile_definitions(mitab PRIVATE
+        CPL_DISABLE_DLL
+        NOMINMAX
+    )
+
+    get_target_property(_mitab_sources mitab SOURCES)
+
+    list(FILTER _mitab_sources EXCLUDE
+        REGEX "gdalthreadsafedataset[.]cpp$")
+
+    set_property(TARGET mitab
+        PROPERTY SOURCES "${_mitab_sources}")
+
+    set_target_properties(mitab PROPERTIES
+        WINDOWS_EXPORT_ALL_SYMBOLS OFF
+    )
+
+    target_link_options(mitab PRIVATE
+        /INCREMENTAL:NO
+        /OPT:REF
+        /OPT:NOICF
+    )
+endif()
+
+# MITAB_STANDALONE_LINK_FIX_2
+if(MSVC)
+    target_sources(mitab PRIVATE
+        "${GDAL_ROOT}/ogr/ogr_wkb.cpp"
+        "${GDAL_ROOT}/ogr/ogrsf_frmts/geojson/libjson/debug.c"
+        "src/mitab_compat.cpp"
+    )
+endif()
+
+ target_sources(mitab PRIVATE src/mitab_capi.h "${GDAL_ROOT}/ogr/ogrsf_frmts/mitab/mitab.h" "${GDAL_ROOT}/ogr/ogrsf_frmts/mitab/mitab_priv.h")
+ source_group("API" FILES src/mitab_capi.cpp src/mitab_capi.h src/mitab_compat.cpp)
+ source_group("MITAB" FILES ${MITAB_SOURCES} "${GDAL_ROOT}/ogr/ogrsf_frmts/mitab/mitab.h" "${GDAL_ROOT}/ogr/ogrsf_frmts/mitab/mitab_priv.h")
+ if(BUILD_TESTING)
+   add_executable(mitab_benchmark tests/benchmark.cpp)
+   target_include_directories(mitab_benchmark PRIVATE src)
+   target_link_libraries(mitab_benchmark PRIVATE mitab)
+   add_executable(mitab_edit_test tests/edit.cpp)
+   target_include_directories(mitab_edit_test PRIVATE src)
+   target_link_libraries(mitab_edit_test PRIVATE mitab)
+   add_test(NAME edit_roundtrip COMMAND mitab_edit_test "${CMAKE_BINARY_DIR}/edit-test")
+ endif()

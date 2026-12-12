@@ -258,6 +258,13 @@ mitab_handle MITAB_DLL MITAB_STDCALL mitab_c_create( const char * filename,
                                        double north, double south,
                                        double east, double west );
 int MITAB_DLL MITAB_STDCALL mitab_c_bounds_set( mitab_handle handle ); // Returns 1 if bounds set, 0 otherwise.
+/* Return 0 on success, -1 on failure. Outputs unchanged on failure.
+ * Bounds: storage coordinate range; Extent: dataset envelope (fast only).
+ * Feature extent: envelope of nonempty geometry. */
+int MITAB_DLL MITAB_STDCALL mitab_c_get_bounds(mitab_handle handle, double *xmin, double *ymin, double *xmax, double *ymax);
+int MITAB_DLL MITAB_STDCALL mitab_c_get_extent(mitab_handle handle, double *xmin, double *ymin, double *xmax, double *ymax);
+int MITAB_DLL MITAB_STDCALL mitab_c_get_feature_extent(mitab_feature feature, double *xmin, double *ymin, double *xmax, double *ymax);
+
 
 int MITAB_DLL MITAB_STDCALL mitab_c_set_quick_spatial_index_mode( mitab_handle handle );
 
@@ -275,6 +282,17 @@ mitab_c_next_feature_id( mitab_handle handle, int last_feature_id );
 
 mitab_feature MITAB_DLL MITAB_STDCALL
 mitab_c_read_feature( mitab_handle handle, int feature_id );
+
+/* Borrowed read-only feature: invalidated by any subsequent dataset operation.
+ * Never mutate or destroy it. Clone with mitab_c_read_feature for editing. */
+mitab_feature MITAB_DLL MITAB_STDCALL mitab_c_read_feature_ref(mitab_handle handle, int fid);
+/* Set *fid=-1 before first call. NULL means EOF or error. */
+mitab_feature MITAB_DLL MITAB_STDCALL mitab_c_next_feature_ref(mitab_handle handle, int *fid);
+mitab_handle MITAB_DLL MITAB_STDCALL mitab_c_open_update(const char *filename);
+/* Return 1 on success, 0 on failure. Feature must be caller-owned. */
+int MITAB_DLL MITAB_STDCALL mitab_c_update_feature(mitab_handle handle, int fid, mitab_feature feature);
+int MITAB_DLL MITAB_STDCALL mitab_c_delete_feature(mitab_handle handle, int fid);
+int MITAB_DLL MITAB_STDCALL mitab_c_flush(mitab_handle handle);
 
 void MITAB_DLL MITAB_STDCALL mitab_c_destroy_feature( mitab_feature );
 
