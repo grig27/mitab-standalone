@@ -772,9 +772,9 @@ mitab_feature MITAB_STDCALL mitab_c_next_feature_ref(mitab_handle handle, int *f
 
 mitab_handle MITAB_STDCALL mitab_c_open_update(const char *filename)
 {
-    if (!filename || !EQUAL(CPLGetExtension(filename), "tab")) return nullptr;
+    if (!filename || !EQUAL(CPLGetExtensionSafe(filename).c_str(), "tab")) return nullptr;
     auto *file = new TABFile(nullptr);
-    if (file->Open(filename, "r+b") != 0) { delete file; return nullptr; }
+    if (file->Open(filename, TABReadWrite) != 0) { delete file; return nullptr; }
     return file;
 }
 
